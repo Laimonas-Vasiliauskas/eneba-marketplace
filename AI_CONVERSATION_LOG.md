@@ -127,3 +127,80 @@ Created PostgreSQL schema and demo inventory for the marketplace.
 
 ### Verification
 - SQL execution was not run: `psql`, `postgres`, `pg_ctl`, `initdb`, and Docker are unavailable in this environment.
+
+---
+### 2026-12-04 20:33 — Step 3
+
+#### User prompt
+
+```
+## ISSUE DESCRIPTION
+<issue_description>
+## Issue Task
+create:
+1. A Go module (`go.mod`) inside `backend/` using a standard PostgreSQL driver (`github.com/jackc/pgx/v5`) and clean folder structure (for example `cmd/server` and `internal/`).
+2. Database connection setup reading connection details from environment variables (with sensible local defaults for `eneba_user`, `eneba_pass`, `eneba_db`, port `5432`) plus CORS support so our React frontend on Vite can talk to it during local development.
+3. Basic REST endpoints returning clean JSON:
+   - `GET /api/health` — checks that the server and database connection are working
+   - `GET /api/products` — lists products with optional search (`q`), `platform`, and `region` filters, including the lowest offer price and available key/stock info
+   - `GET /api/products/{idOrSlug}` — returns product details along with all seller offers (`seller_offers`)
+   - `POST /api/orders` — creates an order inside a database transaction, marks available `digital_keys` as `sold`, links them to the order items, and returns the purchased keys
+
+Keep the code straightforward, readable, and well-commented without over-engineering. Also follow our logging rule for `AI_CONVERSATION_LOG.md`.
+</issue_description>
+If `<issue_description>` contains a URL, treat it as important context and inspect the linked resource when feasible — reading text, diffs, or metadata (e.g., PRs/branches) while ignoring large binary or non-informational artifacts.
+If you need to know the date and time for this issue, the current local date and time is: 2026-12-04 20:33.
+
+## INITIAL USER CONTEXT
+### RECENT FILES
+C:\Users\Laimonas\Desktop\eneba-marketplace\frontend\src\context\CartContext.tsx
+C:\Users\Laimonas\Desktop\eneba-marketplace\.gitignore
+C:\Users\Laimonas\Desktop\eneba-marketplace\frontend\src\types\index.ts
+C:\Users\Laimonas\Desktop\eneba-marketplace\AI_CONVERSATION_LOG.md
+C:\Users\Laimonas\Desktop\eneba-marketplace\backend\db\schema.sql
+C:\Users\Laimonas\Desktop\eneba-marketplace\backend\db\seed.sql
+
+## PROJECT STRUCTURE
+Project root directory: C:\Users\Laimonas\Desktop\eneba-marketplace
+
+AI_CONVERSATION_LOG.md
+README.md
+backend
+frontend
+
+Don't run the `ls` command for the project's root directory. Instead, use the information provided above.
+
+### IMPLEMENT FROM CREATE_PLAN
+The plan above is the source of truth for this task.
+
+DO:
+- Execute the plan step by step (touch points → approach → tests).
+- Reuse plan facts; open/search code only for a concrete gap or failed assumption.
+- If the plan lists created artifacts (repro/scripts), reuse those paths — do not recreate.
+- On a real blocker (missing symbol, red expected test, conflict with guidelines/issue): fix locally or do a targeted lookup. Stay on the same plan.
+
+DO NOT:
+- Re-map / broadly re-explore the repo "from scratch".
+- Invent a competing private plan that replaces the user's plan.
+- Call create_plan again for this task.
+- Deviate from the plan without a concrete blocker.
+
+Next action: start implementing from the plan (edits/tests as it says).
+```
+
+#### Assistant response
+
+Implemented the Go/PostgreSQL backend API described in the request, including catalog access and development checkout. Checkout reserves keys and writes orders/items atomically.
+
+### Changes
+- Added `backend/go.mod`, environment-backed PostgreSQL configuration with the requested local defaults, and a graceful-startup HTTP server.
+- Implemented JSON health, filtered product listings, ID/slug product details with seller offers, and local Vite CORS support.
+- Added transactional checkout with locked key allocation, exact cent-based pricing, rollback on failure, and the purchased keys in the response.
+- Added handler/configuration/unit tests, opt-in PostgreSQL integration tests, and `backend/README.md` setup/API/security notes.
+
+### Verification
+- Attempted `go test ./...`; it could not run because Go is not installed. PostgreSQL and Docker are also unavailable, so database-backed verification could not run.
+
+### Notes
+- Checkout is intentionally development-only and has no authentication or payment processing; this limitation is documented in `backend/README.md`.
+```
