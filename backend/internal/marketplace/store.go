@@ -17,15 +17,26 @@ import (
 )
 
 var (
-	ErrNotFound         = errors.New("product not found")
-	ErrInsufficientStock = errors.New("not enough available keys")
-	ErrInvalidOrder      = errors.New("invalid order")
-	ErrCurrencyMismatch  = errors.New("all offers in an order must use the same currency")
+	ErrNotFound           = errors.New("product not found")
+	ErrInsufficientStock  = errors.New("not enough available keys")
+	ErrInvalidOrder       = errors.New("invalid order")
+	ErrCurrencyMismatch   = errors.New("all offers in an order must use the same currency")
+	ErrInvalidRegistration = errors.New("invalid registration")
+	ErrEmailExists         = errors.New("email already registered")
+	ErrInvalidCredentials  = errors.New("invalid email or password")
+	ErrUnauthorized        = errors.New("invalid or expired session")
 )
 
 // Repository is the set of database operations used by the HTTP API.
 type Repository interface {
 	Health(context.Context) error
+	RegisterUser(context.Context, string, string, string) (User, error)
+	AuthenticateUser(context.Context, string, string) (User, error)
+	CreateSession(context.Context, User) (AuthSession, error)
+	GetSessionUser(context.Context, string) (User, error)
+	RevokeSession(context.Context, string) error
+	ListOrders(context.Context, int64) ([]CreatedOrder, error)
+	GetHomepage(context.Context) (Homepage, error)
 	ListProducts(context.Context, ProductFilter) ([]Product, error)
 	GetProduct(context.Context, string) (ProductDetails, error)
 	CreateOrder(context.Context, int64, []OrderRequestItem) (CreatedOrder, error)
@@ -42,6 +53,116 @@ func NewStore(pool *pgxpool.Pool) *Store {
 
 func (s *Store) Health(ctx context.Context) error {
 	return s.pool.Ping(ctx)
+}
+
+func (s *Store) GetHomepage(ctx context.Context) (Homepage, error) {
+	type sectionContent struct {
+		key         string
+		title       string
+		eyebrow     string
+		description string
+		imageURL    pgtype.Text
+		ctaLabel    string
+		productID   pgtype.Int8
+	}
+
+	rows, err := s.pool.Query(ctx, `
+		SELECT section_key, title, COALESCE(eyebrow, ''), COALESCE(description, ''),
+		       image_url, COALESCE(cta_label, ''), product_id
+		FROM homepage_sections
+		WHERE is_active = TRUE
+		ORDER BY display_order, section_key`)
+	if err != nil {
+		return Homepage{}, fmt.Errorf("load homepage sections: %w", err)
+	}
+
+	sections := make([]sectionContent, 0)
+	for rows.Next() {
+		var section sectionContent
+		if err := rows.Scan(&section.key, &section.title, &section.eyebrow,
+			&section.description, &section.imageURL, &section.ctaLabel, &section.productID); err != nil {
+			rows.Close()
+			return Homepage{}, fmt.Errorf("read homepage section: %w", err)
+		}
+		sections = append(sections, section)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return Homepage{}, fmt.Errorf("iterate homepage sections: %w", err)
+	}
+	rows.Close()
+
+	homepage := Homepage{Blocks: make([]HomepageBlock, 0)}
+	for _, section := range sections {
+		switch section.key {
+		case "hero":
+			hero := &HomepageHero{
+				Eyebrow: section.eyebrow, Title: section.title, Description: section.description,
+				CTALabel: section.ctaLabel,
+			}
+			if section.imageURL.Valid {
+				imageURL := section.imageURL.String
+				hero.ImageURL = &imageURL
+			}
+			if section.productID.Valid {
+				product, err := s.findProductByID(ctx, section.productID.Int64)
+				if err != nil {
+					return Homepage{}, fmt.Errorf("load homepage hero product: %w", err)
+				}
+				hero.Product = &product
+			}
+			homepage.Hero = hero
+		case "best_sellers", "featured_offers":
+			products, err := s.homepageProducts(ctx, section.key)
+			if err != nil {
+				return Homepage{}, err
+			}
+			homepage.Blocks = append(homepage.Blocks, HomepageBlock{
+				Key: section.key, Title: section.title, Products: products,
+			})
+		}
+	}
+	return homepage, nil
+}
+
+func (s *Store) homepageProducts(ctx context.Context, sectionKey string) ([]Product, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT `+productFields+`
+		FROM products AS p
+		`+productInventoryJoin+`
+		LEFT JOIN (
+			SELECT oi.product_id, COUNT(*) AS units_sold
+			FROM order_items AS oi
+			JOIN orders AS o ON o.id = oi.order_id
+			WHERE o.status = 'completed'
+			GROUP BY oi.product_id
+		) AS sales ON sales.product_id = p.id
+		WHERE COALESCE(inventory.available_stock, 0) > 0
+		  AND ($1 <> 'featured_offers' OR p.is_featured = TRUE)
+		ORDER BY
+			CASE WHEN $1 = 'best_sellers' THEN COALESCE(sales.units_sold, 0) ELSE 0 END DESC,
+			CASE WHEN $1 = 'best_sellers' AND p.is_featured THEN 1 ELSE 0 END DESC,
+			CASE WHEN $1 = 'featured_offers' THEN inventory.lowest_offer_price END ASC NULLS LAST,
+			p.id
+		LIMIT 8`, sectionKey)
+	if err != nil {
+		return nil, fmt.Errorf("load homepage products: %w", err)
+	}
+	defer rows.Close()
+
+	products := make([]Product, 0)
+	for rows.Next() {
+		product, err := scanProduct(rows)
+		if err != nil {
+			return nil, fmt.Errorf("read homepage product: %w", err)
+		}
+		product.Slug = productSlug(product.Title, product.ID)
+		products = append(products, product)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate homepage products: %w", err)
+	}
+	return products, nil
 }
 
 const productFields = `
@@ -458,6 +579,48 @@ func newOrderNumber() (string, error) {
 		return "", err
 	}
 	return "ORD-" + strings.ToUpper(hex.EncodeToString(bytes[:])), nil
+}
+
+func (s *Store) ListOrders(ctx context.Context, customerID int64) ([]CreatedOrder, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT o.id, o.order_number, o.status, o.currency, o.placed_at,
+		       COALESCE(SUM(oi.unit_price) OVER (PARTITION BY o.id), 0)::float8,
+	       dk.id, oi.seller_offer_id, oi.product_id, p.title, u.display_name,
+	       dk.activation_code, oi.unit_price::float8
+		FROM orders AS o
+		JOIN order_items AS oi ON oi.order_id = o.id
+		JOIN digital_keys AS dk ON dk.id = oi.digital_key_id
+		JOIN products AS p ON p.id = oi.product_id
+		JOIN seller_offers AS so ON so.id = oi.seller_offer_id
+		JOIN users AS u ON u.id = so.seller_id
+		WHERE o.customer_id = $1
+		ORDER BY o.placed_at DESC, o.id DESC, oi.line_number`, customerID)
+	if err != nil {
+		return nil, fmt.Errorf("load customer order history: %w", err)
+	}
+	defer rows.Close()
+
+	orders := make([]CreatedOrder, 0)
+	for rows.Next() {
+		var order CreatedOrder
+		var key PurchasedKey
+		if err := rows.Scan(&order.ID, &order.OrderNumber, &order.Status, &order.Currency,
+			&order.PlacedAt, &order.Total, &key.DigitalKeyID, &key.SellerOfferID,
+			&key.ProductID, &key.ProductTitle, &key.SellerName, &key.ActivationCode,
+			&key.UnitPrice); err != nil {
+			return nil, fmt.Errorf("read customer order history: %w", err)
+		}
+		key.Currency = order.Currency
+		if len(orders) == 0 || orders[len(orders)-1].ID != order.ID {
+			order.Keys = make([]PurchasedKey, 0, 1)
+			orders = append(orders, order)
+		}
+		orders[len(orders)-1].Keys = append(orders[len(orders)-1].Keys, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate customer order history: %w", err)
+	}
+	return orders, nil
 }
 
 // ensure compile-time conformance for the HTTP dependency.

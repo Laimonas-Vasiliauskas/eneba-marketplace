@@ -36,6 +36,27 @@ type ProductDetails struct {
 	SellerOffers []SellerOffer `json:"seller_offers"`
 }
 
+// Homepage contains database-configured hero content and product sections.
+type Homepage struct {
+	Hero   *HomepageHero   `json:"hero"`
+	Blocks []HomepageBlock `json:"blocks"`
+}
+
+type HomepageHero struct {
+	Eyebrow     string   `json:"eyebrow"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	ImageURL    *string  `json:"image_url"`
+	CTALabel    string   `json:"cta_label"`
+	Product     *Product `json:"product"`
+}
+
+type HomepageBlock struct {
+	Key      string    `json:"key"`
+	Title    string    `json:"title"`
+	Products []Product `json:"products"`
+}
+
 // ProductFilter contains the optional query filters for product discovery.
 type ProductFilter struct {
 	Query    string
@@ -70,4 +91,16 @@ type CreatedOrder struct {
 	Total       float64        `json:"total"`
 	PlacedAt    time.Time      `json:"placed_at"`
 	Keys        []PurchasedKey `json:"keys"`
+}
+
+type User struct {
+	ID          int64  `json:"id"`
+	Email       string `json:"email"`
+	DisplayName string `json:"display_name"`
+}
+
+type AuthSession struct {
+	Token     string    `json:"token"`
+	User      User      `json:"user"`
+	ExpiresAt time.Time `json:"expires_at"`
 }

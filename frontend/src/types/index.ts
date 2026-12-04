@@ -31,6 +31,26 @@ export interface ProductDetails extends Product {
   seller_offers: SellerOffer[];
 }
 
+export interface Homepage {
+  hero: HomepageHero | null;
+  blocks: HomepageBlock[];
+}
+
+export interface HomepageHero {
+  eyebrow: string;
+  title: string;
+  description: string;
+  image_url: string | null;
+  cta_label: string;
+  product: Product | null;
+}
+
+export interface HomepageBlock {
+  key: string;
+  title: string;
+  products: Product[];
+}
+
 // Frontend cart state for a product selected from a particular seller offer.
 export interface CartItem {
   product: Product;
@@ -46,7 +66,6 @@ export interface CreateOrderItem {
 
 // Request body accepted by POST /api/orders.
 export interface CreateOrderRequest {
-  customer_id: number;
   items: CreateOrderItem[];
 }
 
@@ -71,4 +90,27 @@ export interface OrderResponse {
   total: number;
   placed_at: string;
   keys: PurchasedKey[];
+}
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  display_name: string;
+}
+
+export interface AuthSession {
+  token: string;
+  user: AuthUser;
+  expires_at: string;
+}
+
+export interface RegisterRequest {
+  email: string;
+  password: string;
+  display_name: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
 }

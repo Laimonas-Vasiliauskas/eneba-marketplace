@@ -17,7 +17,7 @@ VALUES
     (1, 'Hollow Knight', 'Explore a hand-drawn kingdom beneath the town of Dirtmouth.', 'Steam', 'Global', 'Game', 'https://placehold.co/600x800?text=Hollow+Knight', TRUE),
     (2, 'Hades', 'Battle out of the Underworld in this action roguelike.', 'Steam', 'Global', 'Game', 'https://placehold.co/600x800?text=Hades', TRUE),
     (3, 'Stardew Valley', 'Build a farm and a new life in a welcoming valley.', 'Steam', 'Global', 'Game', 'https://placehold.co/600x800?text=Stardew+Valley', FALSE),
-    (4, 'Steam Wallet €20', 'Add €20 of wallet credit to a Steam account.', 'Steam', 'Europe', 'Gift Card', 'https://placehold.co/600x800?text=Steam+Wallet', TRUE),
+    (4, U&'Steam Wallet \20AC20', U&'Add \20AC20 of wallet credit to a Steam account.', 'Steam', 'Europe', 'Gift Card', 'https://placehold.co/600x800?text=Steam+Wallet', TRUE),
     (5, 'Astro Bot', 'Join Astro on a playful platforming adventure.', 'PSN', 'Europe', 'Game', 'https://placehold.co/600x800?text=Astro+Bot', TRUE),
     (6, 'Ghost of Tsushima Director''s Cut', 'Explore Tsushima and Iki Island in this action adventure.', 'PSN', 'Europe', 'Game', 'https://placehold.co/600x800?text=Ghost+of+Tsushima', FALSE),
     (7, 'PlayStation Store €25', 'Add €25 of PlayStation Store credit.', 'PSN', 'Europe', 'Gift Card', 'https://placehold.co/600x800?text=PlayStation+Store', TRUE),
@@ -29,6 +29,16 @@ VALUES
     (13, 'The Legend of Zelda: Tears of the Kingdom', 'Explore the land and skies of Hyrule in this adventure.', 'Nintendo', 'Europe', 'Game', 'https://placehold.co/600x800?text=Tears+of+the+Kingdom', TRUE),
     (14, 'Mario Kart 8 Deluxe', 'Race with familiar characters across classic and new tracks.', 'Nintendo', 'Europe', 'Game', 'https://placehold.co/600x800?text=Mario+Kart+8+Deluxe', TRUE),
     (15, 'Nintendo eShop €25', 'Add €25 of Nintendo eShop credit.', 'Nintendo', 'Europe', 'Gift Card', 'https://placehold.co/600x800?text=Nintendo+eShop', FALSE);
+
+-- Homepage text and hero art are editable database content, not frontend copy.
+INSERT INTO homepage_sections
+    (section_key, title, eyebrow, description, image_url, cta_label, product_id, display_order)
+VALUES
+    ('hero', 'Your next adventure starts here', 'PIXEL MARKET',
+        'Discover hand-picked games and digital essentials from independent sellers.',
+        'https://placehold.co/1600x600?text=Featured+Games', 'Explore the collection', 1, 1),
+    ('best_sellers', 'Best Sellers', NULL, NULL, NULL, NULL, NULL, 2),
+    ('featured_offers', 'Featured offers', NULL, NULL, NULL, NULL, NULL, 3);
 
 -- Every product has two independent seller offers with different prices/ratings.
 INSERT INTO seller_offers

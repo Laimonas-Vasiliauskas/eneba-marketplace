@@ -1,18 +1,30 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   BrowserRouter,
   Link,
+  Navigate,
   NavLink,
   Route,
   Routes,
+  useLocation,
   useNavigate,
   useParams,
+  useSearchParams,
 } from "react-router-dom";
 import { ArrowLeft, Gamepad2, Search, ShoppingBag, Star } from "lucide-react";
 import { useCart } from "./context/useCart";
-import { createOrder, getProduct, getProducts } from "./services/api";
-import type { ProductFilters } from "./services/api";
-import type { OrderResponse, Product, ProductDetails, SellerOffer } from "./types";
+import {
+  createOrder,
+  getCurrentUser,
+  getHomepage,
+  getOrders,
+  getProduct,
+  getProducts,
+  loginUser,
+  logoutUser,
+  registerUser,
+} from "./services/api";
+import type { AuthSession, AuthUser, Homepage, OrderResponse, Product, ProductDetails, SellerOffer } from "./types";
 import "./App.css";
 
 const platforms = ["Steam", "PSN", "Xbox", "Nintendo"];
@@ -28,16 +40,73 @@ function App() {
 
 function Marketplace() {
   const cart = useCart();
-  const [customerId, setCustomerId] = useState("7");
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const searchQuery = searchParams.get("q") ?? "";
+  const [authToken, setAuthToken] = useState(() => window.sessionStorage.getItem("pixelmarket_session"));
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(() => Boolean(window.sessionStorage.getItem("pixelmarket_session")));
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
   const [orderResult, setOrderResult] = useState<OrderResponse | null>(null);
   const [mayHaveCompleted, setMayHaveCompleted] = useState(false);
 
+  useEffect(() => {
+    if (!authToken) {
+      return;
+    }
+    let ignore = false;
+    getCurrentUser(authToken)
+      .then((user) => {
+        if (!ignore) setCurrentUser(user);
+      })
+      .catch(() => {
+        if (!ignore) {
+          window.sessionStorage.removeItem("pixelmarket_session");
+          setAuthToken(null);
+          setCurrentUser(null);
+        }
+      })
+      .finally(() => {
+        if (!ignore) setAuthLoading(false);
+      });
+    return () => { ignore = true; };
+  }, [authToken]);
+
+  function acceptSession(session: AuthSession) {
+    if (currentUser && currentUser.id !== session.user.id) cart.clearCart();
+    if (authToken && authToken !== session.token) void logoutUser(authToken).catch(() => undefined);
+    window.sessionStorage.setItem("pixelmarket_session", session.token);
+    setAuthToken(session.token);
+    setCurrentUser(session.user);
+    setOrderResult(null);
+    setCheckoutError("");
+  }
+
+  function signOut() {
+    if (authToken) void logoutUser(authToken).catch(() => undefined);
+    window.sessionStorage.removeItem("pixelmarket_session");
+    setAuthToken(null);
+    setCurrentUser(null);
+    setOrderResult(null);
+    setCheckoutError("");
+    setMayHaveCompleted(false);
+    cart.clearCart();
+    navigate("/");
+  }
+
+  const expireSession = useCallback((from: string) => {
+    window.sessionStorage.removeItem("pixelmarket_session");
+    setAuthToken(null);
+    setCurrentUser(null);
+    setOrderResult(null);
+    setCheckoutError("");
+    navigate("/sign-in", { state: { from } });
+  }, [navigate]);
+
   async function checkout() {
-    const parsedCustomerId = Number(customerId);
-    if (!Number.isInteger(parsedCustomerId) || parsedCustomerId < 1) {
-      setCheckoutError("Enter a valid customer ID.");
+    if (!currentUser || !authToken) {
+      navigate("/sign-in", { state: { from: "/cart" } });
       return;
     }
     if (cart.items.length === 0 || isCheckingOut) {
@@ -49,16 +118,19 @@ function Marketplace() {
     setMayHaveCompleted(false);
     try {
       const order = await createOrder({
-        customer_id: parsedCustomerId,
         items: cart.items.map((item) => ({
           seller_offer_id: item.seller_offer.id,
           quantity: item.quantity,
         })),
-      });
+      }, authToken);
       setOrderResult(order);
       cart.clearCart();
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not complete the order.";
+      if (message.includes("session has expired") || message === "sign in to continue") {
+        expireSession("/cart");
+        return;
+      }
       setCheckoutError(message);
       setMayHaveCompleted(message.startsWith("Network request failed") || message.includes("invalid JSON"));
     } finally {
@@ -94,24 +166,63 @@ function Marketplace() {
           <span className="brand-mark"><Gamepad2 size={22} /></span>
           <span>pixel<span className="brand-accent">market</span></span>
         </Link>
+        <form
+          key={searchQuery}
+          className="header-search"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const query = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+            navigate({ pathname: "/catalog", search: query ? `?q=${encodeURIComponent(query)}` : "" });
+          }}
+        >
+          <Search size={18} aria-hidden="true" />
+          <label className="visually-hidden" htmlFor="site-search">Search games and gift cards</label>
+          <input
+            id="site-search"
+            name="q"
+            type="search"
+            defaultValue={searchQuery}
+            placeholder="Search games and gift cards"
+          />
+          <button type="submit" aria-label="Search"><Search size={17} aria-hidden="true" /></button>
+        </form>
         <nav className="main-nav" aria-label="Main navigation">
           <NavLink to="/" end className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Discover</NavLink>
+          <NavLink to="/catalog" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Catalog</NavLink>
           <NavLink to="/cart" className={({ isActive }) => isActive ? "nav-link active cart-nav" : "nav-link cart-nav"}>
             <ShoppingBag size={17} /> Cart <span className="cart-count">{cart.items.reduce((sum, item) => sum + item.quantity, 0)}</span>
           </NavLink>
+          {!authLoading && currentUser ? (
+            <>
+              <NavLink to="/orders" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>My orders</NavLink>
+              <button className="nav-link sign-out-button" type="button" onClick={signOut}>Sign out</button>
+            </>
+          ) : !authLoading ? (
+            <>
+              <NavLink to="/sign-in" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Sign in</NavLink>
+              <NavLink to="/register" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Register</NavLink>
+            </>
+          ) : null}
         </nav>
       </header>
 
       <main className="page-content">
         <Routes>
-          <Route path="/" element={<CatalogPage />} />
+          <Route path="/" element={<HomepagePage />} />
+          <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/products/:idOrSlug" element={<ProductPage onAddOffer={addOffer} />} />
+          <Route path="/sign-in" element={<AccountPage mode="login" onAuthenticated={acceptSession} />} />
+          <Route path="/register" element={<AccountPage mode="register" onAuthenticated={acceptSession} />} />
+          <Route
+            path="/orders"
+            element={authLoading ? <div className="state-panel" role="status">Checking your session…</div> : currentUser && authToken ? <OrderHistoryPage token={authToken} onSessionExpired={expireSession} /> : <Navigate to="/sign-in" replace state={{ from: "/orders" }} />}
+          />
           <Route
             path="/cart"
             element={
               <CartPage
-                customerId={customerId}
-                setCustomerId={setCustomerId}
+                isSignedIn={Boolean(currentUser && authToken)}
                 checkout={checkout}
                 isCheckingOut={isCheckingOut}
                 checkoutError={checkoutError}
@@ -129,17 +240,115 @@ function Marketplace() {
   );
 }
 
-function CatalogPage() {
-  const [filters, setFilters] = useState<ProductFilters>({ q: "", platform: "", region: "" });
-  const [appliedFilters, setAppliedFilters] = useState<ProductFilters>({});
-  const [products, setProducts] = useState<Product[]>([]);
+function HomepagePage() {
+  const [homepage, setHomepage] = useState<Homepage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let ignore = false;
-    getProducts(appliedFilters)
+    getHomepage()
+      .then((result) => {
+        if (!ignore) setHomepage(result);
+      })
+      .catch((requestError: unknown) => {
+        if (!ignore) setError(requestError instanceof Error ? requestError.message : "Could not load homepage.");
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+
+    return () => { ignore = true; };
+  }, [retry]);
+
+  return (
+    <div className="homepage-content">
+      {loading && <div className="state-panel" role="status">Loading homepage…</div>}
+      {!loading && error && (
+        <div className="state-panel error-panel" role="alert">
+          <strong>We couldn’t load the homepage.</strong>
+          <span>{error}</span>
+          <button className="button button-secondary" type="button" onClick={() => { setLoading(true); setError(""); setRetry((value) => value + 1); }}>Try again</button>
+        </div>
+      )}
+      {!loading && !error && homepage && (
+        <>
+          {homepage.hero && <HomepageHeroView hero={homepage.hero} />}
+          {homepage.blocks.map((block) => (
+            <section className="homepage-block" key={block.key}>
+              <div className="catalog-heading">
+                <div><h2>{block.title}</h2></div>
+                <Link className="text-link" to="/catalog">Browse catalog</Link>
+              </div>
+              {block.products.length > 0 ? (
+                <div className="product-grid">
+                  {block.products.map((product) => <ProductCard key={product.id} product={product} />)}
+                </div>
+              ) : (
+                <div className="state-panel">No products are currently available.</div>
+              )}
+            </section>
+          ))}
+          <div className="homepage-catalog-link">
+            <Link className="button button-primary" to="/catalog">Browse the full catalog</Link>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function HomepageHeroView({ hero }: { hero: NonNullable<Homepage["hero"]> }) {
+  return (
+    <section className="homepage-hero">
+      {hero.image_url && <img className="homepage-hero-image" src={hero.image_url} alt="" />}
+      <div className="homepage-hero-copy">
+        {hero.eyebrow && <p className="eyebrow">{hero.eyebrow}</p>}
+        <h1>{hero.title}</h1>
+        <p>{hero.description}</p>
+        {hero.product && hero.cta_label && (
+          <Link className="button button-primary" to={`/products/${encodeURIComponent(hero.product.slug || String(hero.product.id))}`}>
+            {hero.cta_label}
+          </Link>
+        )}
+      </div>
+    </section>
+  );
+}
+
+type CatalogSort = "recommended" | "price-asc" | "price-desc";
+
+interface CatalogControls {
+  platform: string;
+  region: string;
+  minPrice: string;
+  maxPrice: string;
+  sort: CatalogSort;
+}
+
+function CatalogPage() {
+  const [searchParams] = useSearchParams();
+  const searchQuery = searchParams.get("q") ?? "";
+  const [filters, setFilters] = useState<CatalogControls>({
+    platform: "",
+    region: "",
+    minPrice: "",
+    maxPrice: "",
+    sort: "recommended",
+  });
+  const [appliedFilters, setAppliedFilters] = useState({ platform: "", region: "" });
+  const [priceRange, setPriceRange] = useState<{ min?: number; max?: number }>({});
+  const [sortOrder, setSortOrder] = useState<CatalogSort>("recommended");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [filterError, setFilterError] = useState("");
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let ignore = false;
+    getProducts({ platform: appliedFilters.platform, region: appliedFilters.region })
       .then((result) => {
         if (!ignore) setProducts(result);
       })
@@ -151,10 +360,56 @@ function CatalogPage() {
       });
 
     return () => { ignore = true; };
-  }, [appliedFilters, retry]);
+  }, [appliedFilters.platform, appliedFilters.region, retry]);
 
-  function updateFilter(key: keyof ProductFilters, value: string) {
+  function updateFilter<Key extends keyof CatalogControls>(key: Key, value: CatalogControls[Key]) {
     setFilters((current) => ({ ...current, [key]: value }));
+  }
+
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const minText = filters.minPrice.trim();
+    const maxText = filters.maxPrice.trim();
+    const min = minText ? Number(minText) : undefined;
+    const max = maxText ? Number(maxText) : undefined;
+
+    if ((min !== undefined && (!Number.isFinite(min) || min < 0)) ||
+      (max !== undefined && (!Number.isFinite(max) || max < 0))) {
+      setFilterError("Enter valid, non-negative prices.");
+      return;
+    }
+    if (min !== undefined && max !== undefined && min > max) {
+      setFilterError("Minimum price cannot be greater than maximum price.");
+      return;
+    }
+
+    if (filters.platform !== appliedFilters.platform || filters.region !== appliedFilters.region) {
+      setLoading(true);
+      setError("");
+    }
+    setAppliedFilters({ platform: filters.platform, region: filters.region });
+    setPriceRange({ min, max });
+    setSortOrder(filters.sort);
+    setFilterError("");
+  }
+
+  const visibleProducts = products.filter((product) => {
+    if (!matchesSearch(product, searchQuery)) return false;
+    const price = product.lowest_offer_price;
+    if ((priceRange.min !== undefined || priceRange.max !== undefined) && price === null) return false;
+    if (price !== null && priceRange.min !== undefined && price < priceRange.min) return false;
+    if (price !== null && priceRange.max !== undefined && price > priceRange.max) return false;
+    return true;
+  });
+
+  if (sortOrder !== "recommended") {
+    visibleProducts.sort((first, second) => {
+      const firstPrice = first.lowest_offer_price;
+      const secondPrice = second.lowest_offer_price;
+      if (firstPrice === null) return secondPrice === null ? 0 : 1;
+      if (secondPrice === null) return -1;
+      return sortOrder === "price-asc" ? firstPrice - secondPrice : secondPrice - firstPrice;
+    });
   }
 
   return (
@@ -165,12 +420,7 @@ function CatalogPage() {
         <p>Games, add-ons and gift cards from trusted digital sellers.</p>
       </section>
 
-      <form className="filter-bar" onSubmit={(event) => { event.preventDefault(); setLoading(true); setError(""); setAppliedFilters({ ...filters }); }}>
-        <label className="search-field">
-          <Search size={19} aria-hidden="true" />
-          <span className="visually-hidden">Search products</span>
-          <input value={filters.q ?? ""} onChange={(event) => updateFilter("q", event.target.value)} placeholder="Search games and gift cards" />
-        </label>
+      <form className="filter-bar" onSubmit={applyFilters}>
         <label className="filter-field">
           <span className="visually-hidden">Filter by platform</span>
           <select value={filters.platform ?? ""} onChange={(event) => updateFilter("platform", event.target.value)}>
@@ -185,15 +435,32 @@ function CatalogPage() {
             {regions.map((region) => <option key={region} value={region}>{region}</option>)}
           </select>
         </label>
-        <button className="button button-primary search-button" type="submit">Search</button>
+        <label className="filter-field">
+          <span className="visually-hidden">Minimum price</span>
+          <input type="number" min="0" step="0.01" value={filters.minPrice} onChange={(event) => updateFilter("minPrice", event.target.value)} placeholder="Min price" />
+        </label>
+        <label className="filter-field">
+          <span className="visually-hidden">Maximum price</span>
+          <input type="number" min="0" step="0.01" value={filters.maxPrice} onChange={(event) => updateFilter("maxPrice", event.target.value)} placeholder="Max price" />
+        </label>
+        <label className="filter-field">
+          <span className="visually-hidden">Sort products</span>
+          <select value={filters.sort} onChange={(event) => updateFilter("sort", event.target.value as CatalogSort)}>
+            <option value="recommended">Recommended</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+          </select>
+        </label>
+        <button className="button button-primary filter-submit" type="submit">Apply filters</button>
       </form>
+      {filterError && <p className="filter-error" role="alert">{filterError}</p>}
 
       <div className="catalog-heading">
         <div>
           <p className="eyebrow">THE MARKETPLACE</p>
           <h2>Popular picks</h2>
         </div>
-        {!loading && !error && <span className="result-count">{products.length} {products.length === 1 ? "item" : "items"}</span>}
+        {!loading && !error && <span className="result-count">{visibleProducts.length} {visibleProducts.length === 1 ? "item" : "items"}</span>}
       </div>
 
       {loading && <div className="state-panel" role="status">Loading games and offers…</div>}
@@ -204,19 +471,69 @@ function CatalogPage() {
           <button className="button button-secondary" type="button" onClick={() => { setLoading(true); setError(""); setRetry((value) => value + 1); }}>Try again</button>
         </div>
       )}
-      {!loading && !error && products.length === 0 && (
+      {!loading && !error && visibleProducts.length === 0 && (
         <div className="state-panel"><strong>No matching products.</strong><span>Try a different search or clear the filters.</span></div>
       )}
-      {!loading && !error && products.length > 0 && (
+      {!loading && !error && visibleProducts.length > 0 && (
         <div className="product-grid">
-          {products.map((product) => <ProductCard key={product.id} product={product} />)}
+          {visibleProducts.map((product) => <ProductCard key={product.id} product={product} />)}
         </div>
       )}
-      {!loading && !error && products.length > 0 && (
-        <p className="catalog-price-note">Catalog prices omit currency; each seller offer shows its currency.</p>
+      {!loading && !error && visibleProducts.length > 0 && (
+        <p className="catalog-price-note">Price filters and sorting compare amounts without currency conversion. Catalog prices omit currency; each seller offer shows its currency.</p>
       )}
     </>
   );
+}
+
+function matchesSearch(product: Product, query: string): boolean {
+  const terms = normalizeSearchText(query).split(/[^a-z0-9]+/).filter(Boolean);
+  if (terms.length === 0) return true;
+
+  const words = normalizeSearchText(
+    `${product.title} ${product.description} ${product.platform} ${product.region} ${product.category}`,
+  ).split(/[^a-z0-9]+/).filter(Boolean);
+
+  return terms.every((term) => words.some((word) =>
+    word.includes(term) || (term.length >= 4 && isOneEditAway(word, term)),
+  ));
+}
+
+function normalizeSearchText(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function isOneEditAway(first: string, second: string): boolean {
+  if (Math.abs(first.length - second.length) > 1) return false;
+
+  if (first.length === second.length) {
+    const differences: number[] = [];
+    for (let index = 0; index < first.length; index += 1) {
+      if (first[index] !== second[index]) differences.push(index);
+    }
+    if (differences.length <= 1) return true;
+    const [left, right] = differences;
+    return differences.length === 2 && right === left + 1 &&
+      first[left] === second[right] && first[right] === second[left];
+  }
+
+  const shorter = first.length < second.length ? first : second;
+  const longer = first.length < second.length ? second : first;
+  let shortIndex = 0;
+  let longIndex = 0;
+  let skipped = false;
+  while (shortIndex < shorter.length && longIndex < longer.length) {
+    if (shorter[shortIndex] === longer[longIndex]) {
+      shortIndex += 1;
+      longIndex += 1;
+    } else if (skipped) {
+      return false;
+    } else {
+      skipped = true;
+      longIndex += 1;
+    }
+  }
+  return true;
 }
 
 function ProductCard({ product }: { product: Product }) {
@@ -328,8 +645,7 @@ function ProductPage({ onAddOffer }: { onAddOffer: (product: Product, offer: Sel
 }
 
 interface CartPageProps {
-  customerId: string;
-  setCustomerId: (value: string) => void;
+  isSignedIn: boolean;
   checkout: () => Promise<void>;
   isCheckingOut: boolean;
   checkoutError: string;
@@ -338,7 +654,7 @@ interface CartPageProps {
   clearOrderResult: () => void;
 }
 
-function CartPage({ customerId, setCustomerId, checkout, isCheckingOut, checkoutError, mayHaveCompleted, orderResult, clearOrderResult }: CartPageProps) {
+function CartPage({ isSignedIn, checkout, isCheckingOut, checkoutError, mayHaveCompleted, orderResult, clearOrderResult }: CartPageProps) {
   const cart = useCart();
   const navigate = useNavigate();
 
@@ -377,17 +693,120 @@ function CartPage({ customerId, setCustomerId, checkout, isCheckingOut, checkout
             <h2>Order summary</h2>
             <div className="summary-row"><span>Items ({cart.items.reduce((sum, item) => sum + item.quantity, 0)})</span><strong>{cart.currency ? formatMoney(cart.total, cart.currency) : "—"}</strong></div>
             <div className="summary-row total-row"><span>Total</span><strong>{cart.currency ? formatMoney(cart.total, cart.currency) : "—"}</strong></div>
-            <form onSubmit={(event) => { event.preventDefault(); void checkout(); }}>
-              <label className="customer-id-field">Customer ID<input type="number" min="1" step="1" value={customerId} onChange={(event) => setCustomerId(event.target.value)} required /></label>
-              <p className="demo-note">Demo checkout only. No account sign-in or payment is required; the sample customer ID is 7.</p>
-              <button className="button button-primary checkout-button" type="submit" disabled={isCheckingOut}>
-                {isCheckingOut ? "Placing order…" : "Place order"}
-              </button>
-            </form>
+            {isSignedIn ? (
+              <form onSubmit={(event) => { event.preventDefault(); void checkout(); }}>
+                <p className="demo-note">Demo checkout only. No payment is processed.</p>
+                <button className="button button-primary checkout-button" type="submit" disabled={isCheckingOut}>
+                  {isCheckingOut ? "Placing order…" : "Place order"}
+                </button>
+              </form>
+            ) : (
+              <div className="sign-in-prompt">
+                <p>Sign in or create an account to securely place this order.</p>
+                <Link className="button button-primary checkout-button" to="/sign-in" state={{ from: "/cart" }}>Sign in to checkout</Link>
+                <Link className="text-link" to="/register" state={{ from: "/cart" }}>Create an account</Link>
+              </div>
+            )}
           </aside>
         </div>
       )}
     </>
+  );
+}
+
+function AccountPage({ mode, onAuthenticated }: { mode: "login" | "register"; onAuthenticated: (session: AuthSession) => void }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const isRegister = mode === "register";
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get("email") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+    setBusy(true);
+    setError("");
+    try {
+      const session = isRegister
+        ? await registerUser({ email, password, display_name: String(form.get("display_name") ?? "").trim() })
+        : await loginUser({ email, password });
+      onAuthenticated(session);
+      const requestedPath = (location.state as { from?: unknown } | null)?.from;
+      const nextPath = typeof requestedPath === "string" && requestedPath.startsWith("/") && !requestedPath.startsWith("//")
+        ? requestedPath
+        : "/";
+      navigate(nextPath, { replace: true });
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not authenticate your account.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="account-panel">
+      <p className="eyebrow">YOUR PIXEL MARKET ACCOUNT</p>
+      <h1>{isRegister ? "Create your account" : "Welcome back"}</h1>
+      <p>{isRegister ? "Register to check out and keep your purchase history together." : "Sign in to checkout and view your purchases."}</p>
+      {error && <div className="checkout-error" role="alert">{error}</div>}
+      <form className="account-form" onSubmit={(event) => { void submit(event); }}>
+        {isRegister && <label>Display name<input name="display_name" type="text" autoComplete="name" maxLength={80} required /></label>}
+        <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+        <label>Password<input name="password" type="password" autoComplete={isRegister ? "new-password" : "current-password"} minLength={isRegister ? 8 : undefined} maxLength={72} required /></label>
+        {isRegister && <p className="demo-note">Use at least 8 characters. Passwords are stored as bcrypt hashes.</p>}
+        <button className="button button-primary" type="submit" disabled={busy}>{busy ? "Please wait…" : isRegister ? "Create account" : "Sign in"}</button>
+      </form>
+      <p className="account-switch">
+        {isRegister ? "Already have an account? " : "New to Pixel Market? "}
+        <Link to={isRegister ? "/sign-in" : "/register"} state={location.state}>{isRegister ? "Sign in" : "Create an account"}</Link>
+      </p>
+    </section>
+  );
+}
+
+function OrderHistoryPage({ token, onSessionExpired }: { token: string; onSessionExpired: (from: string) => void }) {
+  const [orders, setOrders] = useState<OrderResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let ignore = false;
+    getOrders(token)
+      .then((result) => { if (!ignore) setOrders(result); })
+      .catch((requestError: unknown) => {
+        if (ignore) return;
+        const message = requestError instanceof Error ? requestError.message : "Could not load order history.";
+        if (message.includes("session has expired") || message === "sign in to continue") onSessionExpired("/orders");
+        else setError(message);
+      })
+      .finally(() => { if (!ignore) setLoading(false); });
+    return () => { ignore = true; };
+  }, [token, onSessionExpired]);
+
+  return (
+    <section className="order-history">
+      <div className="page-title-row"><div><p className="eyebrow">YOUR PURCHASES</p><h1>Order history</h1></div><Link className="text-link" to="/catalog">Browse catalog</Link></div>
+      {loading && <div className="state-panel" role="status">Loading your orders…</div>}
+      {!loading && error && <div className="state-panel error-panel" role="alert">{error}</div>}
+      {!loading && !error && orders.length === 0 && <div className="state-panel">You haven’t placed an order yet.</div>}
+      {!loading && !error && orders.map((order) => (
+        <section className="order-confirmation history-order" key={order.id}>
+          <div className="confirmation-heading"><div><p className="eyebrow">{order.status}</p><h2>{order.order_number}</h2><p>{new Date(order.placed_at).toLocaleString()}</p></div><strong className="order-total">{formatMoney(order.total, order.currency)}</strong></div>
+          <h3>Purchased digital keys</h3>
+          <div className="purchased-keys">
+            {order.keys.map((key) => (
+              <article className="purchased-key" key={key.digital_key_id}>
+                <div><strong>{key.product_title}</strong><span>From {key.seller_name}</span></div>
+                <code>{key.activation_code}</code>
+              </article>
+            ))}
+          </div>
+        </section>
+      ))}
+    </section>
   );
 }
 
