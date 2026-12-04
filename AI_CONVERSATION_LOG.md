@@ -204,3 +204,190 @@ Implemented the Go/PostgreSQL backend API described in the request, including ca
 ### Notes
 - Checkout is intentionally development-only and has no authentication or payment processing; this limitation is documented in `backend/README.md`.
 ```
+
+---
+### 2026-12-04 21:13 — Step 4
+
+#### User prompt
+
+```
+## ISSUE DESCRIPTION
+<issue_description>
+## Issue Task
+Keep the code simple, readable, and well-commented without adding extra test suites or heavy over-engineering:
+1. `src/types/index.ts` — types matching our backend JSON responses (products, seller offers, cart items, order creation payload, and order response with purchased keys).
+</issue_description>
+If `<issue_description>` contains a URL, treat it as important context and inspect the linked resource when feasible — reading text, diffs, or metadata (e.g., PRs/branches) while ignoring large binary or non-informational artifacts.
+If you need to know the date and time for this issue, the current local date and time is: 2026-12-04 21:13.
+
+### IMPLEMENT FROM CREATE_PLAN
+The plan above is the source of truth for this task.
+
+DO:
+- Execute the plan step by step (touch points → approach → tests).
+- Reuse plan facts; open/search code only for a concrete gap or failed assumption.
+- If the plan lists created artifacts (repro/scripts), reuse those paths — do not recreate.
+- On a real blocker (missing symbol, red expected test, conflict with guidelines/issue): fix locally or do a targeted lookup. Stay on the same plan.
+
+DO NOT:
+- Re-map / broadly re-explore the repo "from scratch".
+- Invent a competing private plan that replaces the user's plan.
+- Call create_plan again for this task.
+- Deviate from the plan without a concrete blocker.
+
+Next action: start implementing from the plan (edits/tests as it says).
+```
+
+#### Assistant response
+
+Added shared TypeScript interfaces for the backend catalog and checkout JSON and a frontend cart item shape.
+
+### Changes
+- Added `frontend/src/types/index.ts` with product, seller-offer, cart, checkout request, purchased-key, and order-response types matching backend JSON.
+- Appended this request and final response to `AI_CONVERSATION_LOG.md`.
+
+### Verification
+- `npm run build` passed, including TypeScript checking and the Vite production build.
+
+---
+### 2026-12-04 21:18 — Step 5
+
+#### User prompt
+
+```
+## ISSUE DESCRIPTION
+<issue_description>
+## Issue Task
+2. `src/services/api.ts` — clean `fetch` functions for `GET /api/products` (with optional `q`, `platform`, `region`), `GET /api/products/{idOrSlug}`, and `POST /api/orders`, with clear error handling.
+</issue_description>
+If `<issue_description>` contains a URL, treat it as important context and inspect the linked resource when feasible — reading text, diffs, or metadata (e.g., PRs/branches) while ignoring large binary or non-informational artifacts.
+If you need to know the date and time for this issue, the current local date and time is: 2026-12-04 21:18.
+
+### IMPLEMENT FROM CREATE_PLAN
+The plan above is the source of truth for this task.
+
+DO:
+- Execute the plan step by step (touch points → approach → tests).
+- Reuse plan facts; open/search code only for a concrete gap or failed assumption.
+- If the plan lists created artifacts (repro/scripts), reuse those paths — do not recreate.
+- On a real blocker (missing symbol, red expected test, conflict with guidelines/issue): fix locally or do a targeted lookup. Stay on the same plan.
+
+DO NOT:
+- Re-map / broadly re-explore the repo "from scratch".
+- Invent a competing private plan that replaces this one.
+- Call create_plan again for this task.
+- Deviate from the plan without a concrete blocker.
+
+Next action: start implementing from the plan (edits/tests as it says).
+```
+
+#### Assistant response
+
+Added `frontend/src/services/api.ts` with typed product-list, product-detail, and checkout fetch functions. Requests use `VITE_API_BASE_URL` when set and otherwise default to `http://localhost:8080`; API, invalid-JSON, and network failures produce clear errors.
+
+### Changes
+- Added optional `q`, `platform`, and `region` filters and URL-encoded product identifiers.
+- Added JSON checkout requests using the existing request and response types.
+- Appended this request and final response to `AI_CONVERSATION_LOG.md`.
+
+### Verification
+- `npm run build` passed.
+- `npm run lint` passed with 0 warnings and 0 errors.
+
+---
+### 2026-12-04 21:25 — Step 6
+
+#### User prompt
+
+```
+## ISSUE DESCRIPTION
+<issue_description>
+## Issue Task
+3. `src/context/CartContext.tsx` — simple cart state (add/remove/update quantity, clear cart, total calculation).
+</issue_description>
+If `<issue_description>` contains a URL, treat it as important context and inspect the linked resource when feasible — reading text, diffs, or metadata (e.g., PRs/branches) while ignoring large binary or non-informational artifacts.
+If you need to know the date and time for this issue, the current local date and time is: 2026-12-04 21:25.
+
+### IMPLEMENT FROM CREATE_PLAN
+The plan above is the source of truth for this task.
+
+DO:
+- Execute the plan step by step (touch points → approach → tests).
+- Reuse plan facts; open/search code only for a concrete gap or failed assumption.
+- If the plan lists created artifacts (repro/scripts), reuse those paths — do not recreate.
+- On a real blocker (missing symbol, red expected test, conflict with guidelines/issue): fix locally or do a targeted lookup. Stay on the same plan.
+
+DO NOT:
+- Re-map / broadly re-explore the repo "from scratch".
+- Invent a competing private plan that replaces this one.
+- Call create_plan again for this task.
+- Deviate from the plan without a concrete blocker.
+
+Next action: start implementing from the plan (edits/tests as it says).
+```
+
+#### Assistant response
+
+Implemented a typed in-memory cart context and made it available across the frontend.
+
+### Changes
+- Added `CartProvider` with add, remove, update quantity, clear, and total/currency state.
+- Cart lines are keyed by seller offer; repeated additions merge, zero quantity removes, and mixed-currency additions are ignored.
+- Added `useCart` and shared context types, and wrapped `App` in `CartProvider`.
+- Appended this request and final response to `AI_CONVERSATION_LOG.md`.
+
+### Verification
+- `npm run build` passed.
+- `npm run lint` passed with 0 warnings and 0 errors.
+
+---
+### 2026-12-04 21:38 — Step 7
+
+#### User prompt
+
+```
+## ISSUE DESCRIPTION
+<issue_description>
+## Issue Task
+Keep the UI clean, straightforward, and easy to read without extra tests or unnecessary complexity:
+1. Catalog view (`GET /api/products`) with search (`q`), platform/region filters, loading/error states, and lowest offer price / availability.
+2. Product details view (`GET /api/products/{idOrSlug}`) showing seller offers so the user can pick an offer and add it to the cart.
+3. Cart & checkout view (`POST /api/orders`) that submits the order and shows the created order along with purchased digital keys.
+</issue_description>
+If `<issue_description>` contains a URL, treat it as important context and inspect the linked resource when feasible — reading text, diffs, or metadata (e.g., PRs/branches) while ignoring large binary or non-informational artifacts.
+If you need to know the date and time for this issue, the current local date and time is: 2026-12-04 21:38.
+
+### IMPLEMENT FROM CREATE_PLAN
+The plan above is the source of truth for this task.
+
+DO:
+- Execute the plan step by step (touch points → approach → tests).
+- Reuse plan facts; open/search code only for a concrete gap or failed assumption.
+- If the plan lists created artifacts (repro/scripts), reuse those paths — do not recreate.
+- On a real blocker (missing symbol, red expected test, conflict with guidelines/issue): fix locally or do a targeted lookup. Stay on the same plan.
+
+DO NOT:
+- Re-map / broadly re-explore the repo "from scratch".
+- Invent a competing private plan that replaces the user's plan.
+- Call create_plan again for this task.
+- Deviate from the plan without a concrete blocker.
+
+Next action: start implementing from the plan (edits/tests as it says).
+```
+
+#### Assistant response
+
+Implemented the requested marketplace UI for catalog browsing, offer selection, cart management, and checkout.
+
+### Changes
+- Replaced the Vite starter screen in `frontend/src/App.tsx` with a searchable, filterable catalog, loading/error/empty states, and price/stock display.
+- Added product offer selection and cart controls with quantity limits, plus checkout that displays the created order and purchased keys while preserving the cart on failure.
+- Replaced the starter styles with responsive marketplace styling and clarified that catalog prices omit currency until offer details.
+- Appended this request and final response to `AI_CONVERSATION_LOG.md`.
+
+### Verification
+- `npm run build` passed.
+- `npm run lint` passed with 0 warnings and 0 errors.
+
+### Notes
+- No additional test suite was added. Browser/database checkout was not exercised; the UI expects the API and seeded database to be running.
