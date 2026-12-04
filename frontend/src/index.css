@@ -1,19 +1,14 @@
 :root {
-  --ink: #292438;
-  --muted: #777285;
-  --line: #e9e6ef;
-  --purple: #7048bd;
-  --purple-dark: #59369f;
-  --purple-light: #f0ebf9;
-  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
-
-  font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
-  color: var(--ink);
-  background: #fcfbfd;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --bg-page: #4618ac;
+  --bg-header: #4618ac;
+  --bg-surface: #290e66;
+  --bg-surface-hover: #33127d;
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  --accent-yellow: #fad318;
+  --accent-yellow-hover: #ffe047;
+  --accent-green: #2ee59d;
+  --text-primary: #ffffff;
+  --text-secondary: #b8a9d9;
 }
 
 * {
@@ -21,9 +16,11 @@
 }
 
 body {
-  min-width: 320px;
-  min-height: 100vh;
   margin: 0;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 button,
@@ -36,7 +33,8 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 a:focus-visible {
-  outline-color: var(--purple);
+  outline: 2px solid var(--accent-yellow);
+  outline-offset: 2px;
 }
 
 a {

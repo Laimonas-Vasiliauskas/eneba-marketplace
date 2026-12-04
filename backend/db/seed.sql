@@ -14,21 +14,21 @@ INSERT INTO users (id, email, password_hash, display_name, account_type) VALUES
 INSERT INTO products
     (id, title, description, platform, region, category, cover_image_url, is_featured)
 VALUES
-    (1, 'Hollow Knight', 'Explore a hand-drawn kingdom beneath the town of Dirtmouth.', 'Steam', 'Global', 'Game', 'https://placehold.co/600x800?text=Hollow+Knight', TRUE),
-    (2, 'Hades', 'Battle out of the Underworld in this action roguelike.', 'Steam', 'Global', 'Game', 'https://placehold.co/600x800?text=Hades', TRUE),
-    (3, 'Stardew Valley', 'Build a farm and a new life in a welcoming valley.', 'Steam', 'Global', 'Game', 'https://placehold.co/600x800?text=Stardew+Valley', FALSE),
-    (4, U&'Steam Wallet \20AC20', U&'Add \20AC20 of wallet credit to a Steam account.', 'Steam', 'Europe', 'Gift Card', 'https://placehold.co/600x800?text=Steam+Wallet', TRUE),
-    (5, 'Astro Bot', 'Join Astro on a playful platforming adventure.', 'PSN', 'Europe', 'Game', 'https://placehold.co/600x800?text=Astro+Bot', TRUE),
-    (6, 'Ghost of Tsushima Director''s Cut', 'Explore Tsushima and Iki Island in this action adventure.', 'PSN', 'Europe', 'Game', 'https://placehold.co/600x800?text=Ghost+of+Tsushima', FALSE),
-    (7, 'PlayStation Store €25', 'Add €25 of PlayStation Store credit.', 'PSN', 'Europe', 'Gift Card', 'https://placehold.co/600x800?text=PlayStation+Store', TRUE),
-    (8, 'Elden Ring: Shadow of the Erdtree', 'Expand the adventure with the Shadow of the Erdtree add-on.', 'PSN', 'Europe', 'DLC', 'https://placehold.co/600x800?text=Shadow+of+the+Erdtree', FALSE),
-    (9, 'Forza Horizon 5', 'Race across a large open-world interpretation of Mexico.', 'Xbox', 'Europe', 'Game', 'https://placehold.co/600x800?text=Forza+Horizon+5', TRUE),
-    (10, 'Sea of Thieves', 'Sail with a crew and discover an open-world pirate adventure.', 'Xbox', 'Global', 'Game', 'https://placehold.co/600x800?text=Sea+of+Thieves', FALSE),
-    (11, 'Xbox Gift Card €25', 'Add €25 of Xbox account balance.', 'Xbox', 'Europe', 'Gift Card', 'https://placehold.co/600x800?text=Xbox+Gift+Card', TRUE),
-    (12, 'Minecraft Dungeons: Hero Pass', 'Add the Hero Pass content for Minecraft Dungeons.', 'Xbox', 'Europe', 'DLC', 'https://placehold.co/600x800?text=Minecraft+Dungeons', FALSE),
-    (13, 'The Legend of Zelda: Tears of the Kingdom', 'Explore the land and skies of Hyrule in this adventure.', 'Nintendo', 'Europe', 'Game', 'https://placehold.co/600x800?text=Tears+of+the+Kingdom', TRUE),
-    (14, 'Mario Kart 8 Deluxe', 'Race with familiar characters across classic and new tracks.', 'Nintendo', 'Europe', 'Game', 'https://placehold.co/600x800?text=Mario+Kart+8+Deluxe', TRUE),
-    (15, 'Nintendo eShop €25', 'Add €25 of Nintendo eShop credit.', 'Nintendo', 'Europe', 'Gift Card', 'https://placehold.co/600x800?text=Nintendo+eShop', FALSE);
+    (1, 'Hollow Knight', 'Explore a hand-drawn kingdom beneath the town of Dirtmouth.', 'Steam', 'Global', 'Game', '/images/hollow-knight.png', TRUE),
+    (2, 'Hades', 'Battle out of the Underworld in this action roguelike.', 'Steam', 'Global', 'Game', '/images/hades.png', TRUE),
+    (3, 'Stardew Valley', 'Build a farm and a new life in a welcoming valley.', 'Steam', 'Global', 'Game', '/images/stardew-valley.png', FALSE),
+    (4, U&'Steam Wallet \20AC20', U&'Add \20AC20 of wallet credit to a Steam account.', 'Steam', 'Europe', 'Gift Card', '/images/steam-wallet-20.png', TRUE),
+    (5, 'Astro Bot', 'Join Astro on a playful platforming adventure.', 'PSN', 'Europe', 'Game', '/images/astro-bot.png', TRUE),
+    (6, 'Ghost of Tsushima Director''s Cut', 'Explore Tsushima and Iki Island in this action adventure.', 'PSN', 'Europe', 'Game', '/images/ghost-of-tsushima.png', FALSE),
+    (7, 'PlayStation Store €25', 'Add €25 of PlayStation Store credit.', 'PSN', 'Europe', 'Gift Card', '/images/playstation-store-25.png', TRUE),
+    (8, 'Elden Ring: Shadow of the Erdtree', 'Expand the adventure with the Shadow of the Erdtree add-on.', 'PSN', 'Europe', 'DLC', '/images/shadow-of-the-erdtree.png', FALSE),
+    (9, 'Forza Horizon 5', 'Race across a large open-world interpretation of Mexico.', 'Xbox', 'Europe', 'Game', '/images/forza-horizon-5.png', TRUE),
+    (10, 'Sea of Thieves', 'Sail with a crew and discover an open-world pirate adventure.', 'Xbox', 'Global', 'Game', '/images/sea-of-thieves.png', FALSE),
+    (11, 'Xbox Gift Card €25', 'Add €25 of Xbox account balance.', 'Xbox', 'Europe', 'Gift Card', '/images/xbox-gift-card-25.png', TRUE),
+    (12, 'Minecraft Dungeons: Hero Pass', 'Add the Hero Pass content for Minecraft Dungeons.', 'Xbox', 'Europe', 'DLC', '/images/minecraft-dungeons-hero-pass.png', FALSE),
+    (13, 'The Legend of Zelda: Tears of the Kingdom', 'Explore the land and skies of Hyrule in this adventure.', 'Nintendo', 'Europe', 'Game', '/images/tears-of-the-kingdom.png', TRUE),
+    (14, 'Mario Kart 8 Deluxe', 'Race with familiar characters across classic and new tracks.', 'Nintendo', 'Europe', 'Game', '/images/mario-kart-8-deluxe.png', TRUE),
+    (15, 'Nintendo eShop €25', 'Add €25 of Nintendo eShop credit.', 'Nintendo', 'Europe', 'Gift Card', '/images/nintendo-eshop-25.png', FALSE);
 
 -- Homepage text and hero art are editable database content, not frontend copy.
 INSERT INTO homepage_sections
