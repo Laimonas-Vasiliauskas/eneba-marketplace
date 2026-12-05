@@ -176,7 +176,6 @@ function Marketplace() {
             navigate({ pathname: "/catalog", search: query ? `?q=${encodeURIComponent(query)}` : "" });
           }}
         >
-          <Search size={18} aria-hidden="true" />
           <label className="visually-hidden" htmlFor="site-search">Search games and gift cards</label>
           <input
             id="site-search"

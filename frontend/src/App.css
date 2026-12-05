@@ -1197,8 +1197,18 @@
     padding: 10px 18px;
   }
 
+  .main-nav {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+
   .header-search {
     order: 3;
     width: 100%;
+  }
+
+  .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
 }
