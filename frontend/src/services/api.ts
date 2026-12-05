@@ -16,7 +16,7 @@ export interface ProductFilters {
   region?: string;
 }
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "[https://eneba-marketplace-kgyg.onrender.com/api/homepage](https://eneba-marketplace-kgyg.onrender.com/api/homepage)").replace(/\/+$/, "");
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8080").replace(/\/+$/, "");
 
 async function requestJSON<T>(path: string, options?: RequestInit, token?: string): Promise<T> {
   const headers = new Headers(options?.headers);
