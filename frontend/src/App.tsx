@@ -306,10 +306,10 @@ function HomepageHeroView({ hero }: { hero: NonNullable<Homepage["hero"]> }) {
         {hero.eyebrow && <p className="eyebrow">{hero.eyebrow}</p>}
         <h1>{hero.title}</h1>
         <p>{hero.description}</p>
-        {hero.product && hero.cta_label && (
-          <Link className="button button-primary" to={`/products/${encodeURIComponent(hero.product.slug || String(hero.product.id))}`}>
-            {hero.cta_label}
-          </Link>
+        {hero.cta_label && (
+            <Link className="button button-primary" to="/catalog">
+              {hero.cta_label}
+            </Link>
         )}
       </div>
     </section>
